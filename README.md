@@ -1,7 +1,22 @@
+<p align="center"><img src=".github/preview.png" alt="pq-verifiers" width="100%"></p>
+
 # pq-verifiers
 
-Solidity verifiers for hash-based, post-quantum signatures, tested against public vectors, with measured gas on
-12 EVM chains. A Cairo verifier for Starknet is in [`cairo/`](cairo).
+On-chain verifiers for hash-based, post-quantum signatures: Solidity libraries for EVM chains and a Cairo verifier
+for Starknet, each checked against public test vectors, with gas measured on 12 EVM chains.
+
+[qloak-ai.xyz](https://qloak-ai.xyz) · [X](https://x.com/qloakai) · [All repos](https://github.com/Qloak-ai)
+
+## What it does
+
+- Verifies Qloak WOTS+ one-time signatures (keccak256, w = 16, 67 chains) under a height-12 Merkle tree, in a readable
+  reference version and an assembly version that costs about 67k gas.
+- Verifies SLH-DSA-SHA2-128s and -128f (FIPS 205) in plain Solidity, against every relevant NIST ACVP case.
+- Checks XMSS-style Merkle authentication paths, tweaked or plain keccak.
+- Ships an ERC-7579 validator module that puts Qloak WOTS+ behind any modular smart account, with a per-account
+  one-time leaf counter.
+- Verifies WOTS+ over Poseidon on Starknet (`cairo/`).
+- Records gas per scheme and per chain, with the scripts to measure it again.
 
 | Library | Scheme | Vectors | Verify gas (mean) |
 |---|---|---|---|
@@ -11,20 +26,14 @@ Solidity verifiers for hash-based, post-quantum signatures, tested against publi
 | [`SlhDsaSha2`](src/slh-dsa/SlhDsaSha2.sol) | SLH-DSA-SHA2-128f (FIPS 205) | NIST ACVP-Server v1.1.0.43 sigVer (42 cases), OpenSSL 3.5.5 | 2,380,894 |
 | [`wots_poseidon`](cairo/src/wots_poseidon.cairo) (Cairo, Starknet) | Qloak WOTS+ over Poseidon: w = 16, 66 chains, trees of height 4 to 20 | TypeScript signer of [qloak-account-starknet](https://github.com/Qloak-ai/qloak-account-starknet) | 2,688,322 L2 gas (worst digest 4,399,407) |
 
-An ERC-7579 validator module, [`QloakWotsValidator`](src/erc7579/QloakWotsValidator.sol), puts Qloak WOTS+ behind any
-modular smart account (ERC-7579 / ERC-4337): tested inside OpenZeppelin's `AccountERC7579`, checked against the
-ERC-7562 storage and opcode rules, with Halmos property checks. About 76,000–83,000 gas per validation; see
-[docs/erc7579.md](docs/erc7579.md).
+The validator module, [`QloakWotsValidator`](src/erc7579/QloakWotsValidator.sol), works with ERC-7579 / ERC-4337
+accounts. It is tested inside OpenZeppelin's `AccountERC7579`, checked against the ERC-7562 storage and opcode rules
+and covered by Halmos property checks; a validation costs about 76,000 to 83,000 gas ([docs/erc7579.md](docs/erc7579.md)).
 
-Falcon-512 and ML-DSA are not implemented here; [docs/falcon-mldsa.md](docs/falcon-mldsa.md) compares the existing
-Solidity verifiers (with their gas reproduced locally) and the precompile proposals.
+Falcon-512 and ML-DSA are not implemented here. [docs/falcon-mldsa.md](docs/falcon-mldsa.md) compares the Solidity
+verifiers that exist for them (gas reproduced locally) and the precompile proposals.
 
-> **Not audited.** Read [SECURITY.md](SECURITY.md) first. Hash-based signatures are believed to resist quantum
-> computers; that is not the same as proven unbreakable. **A WOTS+ leaf is a one-time key and must never sign
-> twice**: these libraries verify signatures, they do not track which leaves were used. That is the calling
-> contract's job.
-
-## Use
+## Quick start
 
 No dependencies. Copy `src/` or add the repository as a git submodule:
 
@@ -48,7 +57,7 @@ require(SlhDsaSha2.verify(SlhDsaSha2.sha2_128s(), pk, message, ctx, sig), "bad s
 Per-scheme notes: [WOTS+](docs/wots-qloak.md), [Merkle paths](docs/merkle.md), [SLH-DSA](docs/slh-dsa.md),
 [gas method](docs/gas.md).
 
-## Test
+## Tests
 
 ```sh
 forge test                         # 31 tests: vectors, differential and bit-flip fuzz, gas snapshots
@@ -122,12 +131,21 @@ Starknet charges L2 gas instead of EVM gas, so its numbers are not comparable wi
 cd cairo && snforge test           # 13 tests
 ```
 
+## Status and limits
+
+- **Not audited.** Read [SECURITY.md](SECURITY.md) before using any of this with real value.
+- Hash-based signatures are believed to resist quantum computers. Believed is not proven unbreakable.
+- **A WOTS+ leaf is a one-time key and must never sign twice.** These libraries only verify; tracking which leaves
+  were used is the calling contract's job (the ERC-7579 module does it per account).
+- Gas prices in the per-chain table are one reading and move by the minute.
+- The Cairo package needs Scarb and Starknet Foundry; its numbers are L2 gas and do not compare with EVM gas.
+
 ## Layout
 
 ```text
 src/merkle/MerkleAuthPath.sol   XMSS-style authentication paths
-src/wots/QloakWots.sol           Qloak WOTS+ reference (plain Solidity)
-src/wots/QloakWotsFast.sol       Qloak WOTS+ verifier (assembly)
+src/wots/QloakWots.sol          Qloak WOTS+ reference (plain Solidity)
+src/wots/QloakWotsFast.sol      Qloak WOTS+ verifier (assembly)
 src/slh-dsa/SlhDsaSha2.sol      SLH-DSA-SHA2-128s/128f (FIPS 205)
 src/erc7579/QloakWotsValidator.sol  ERC-7579 validator module (Qloak WOTS+, one-time leaf counter per account)
 lib/openzeppelin-contracts      test-only: a real ERC-7579 account (git submodule, v5.7.0)
@@ -151,4 +169,4 @@ ci/github-actions.yml           CI workflow (copy to .github/workflows to enable
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Copyright (c) 2026 Qloak.
